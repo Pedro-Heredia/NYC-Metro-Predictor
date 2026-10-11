@@ -76,15 +76,22 @@ viajes_df.sort_values('timestamp', inplace=True, ignore_index=True)
 cutoff = viajes_df['timestamp'].quantile(0.8)
 mask_train = (viajes_df['timestamp'] <= cutoff).values
 
-# .loc[mask, cols] en vez de guardar train_df/test_df como variables propias:
-# asi solo existe un DataFrame filtrado de forma transitoria dentro de cada
-# expresion (se libera en cuanto termina), en vez de mantener el DataFrame
-# original (9.4M filas) MAS dos copias filtradas (train y test) vivas a la
-# vez mientras se construyen los arrays de numpy.
-X_train = viajes_df.loc[mask_train, available_features].values.astype(float)
-y_train = viajes_df.loc[mask_train, 'delay_at_destination'].values
-X_test  = viajes_df.loc[~mask_train, available_features].values.astype(float)
-y_test  = viajes_df.loc[~mask_train, 'delay_at_destination'].values
+# Matrices rellenadas columna a columna y en float32. Antes:
+# df.loc[mask, cols].values.astype(float) creaba a la vez una copia del
+# DataFrame, la matriz float64 y OTRA copia por el astype (con ~13M de filas
+# eso son ~8GB de pico). XGBoost convierte la entrada a float32 internamente,
+# asi que el modelo resultante es el mismo; aqui solo existe una matriz
+# float32 (la mitad de tamano) y una columna temporal.
+n_train = int(mask_train.sum())
+n_test = len(mask_train) - n_train
+X_train = np.empty((n_train, len(available_features)), dtype=np.float32)
+X_test  = np.empty((n_test,  len(available_features)), dtype=np.float32)
+for j, col in enumerate(available_features):
+    valores = viajes_df[col].to_numpy()
+    X_train[:, j] = valores[mask_train]
+    X_test[:, j]  = valores[~mask_train]
+y_train = viajes_df['delay_at_destination'].to_numpy()[mask_train]
+y_test  = viajes_df['delay_at_destination'].to_numpy()[~mask_train]
 
 n_total = len(viajes_df)
 del viajes_df, mask_train
