@@ -65,7 +65,7 @@ T = {
         'model_loading': 'Loading the latest model...', 'model_trained': 'Model retrained on {date}', 'model_data': 'data collected up to {date}',
         'last_retrain': 'Last retraining', 'train_samples': 'Training samples',
         'about_p1': "This app doesn't have a live connection to the MTA's real-time feed — it "
-                    'only bundles a trained model, a sample of historical data and the static '
+                    'only uses a model retrained every week, a sample of historical data and the static '
                     'GTFS schedule. That has two consequences worth knowing:',
         'about_li1': '<b>"Typical delays" heatmap</b>: it is not live data. It shows the '
                      '<b>historical average delay</b> recorded for each station at that hour '
@@ -74,9 +74,9 @@ T = {
         'about_li2': '<b>Predictions are always "pre-trip"</b>: since there is no live delay '
                      'to feed the model with, every search — whether "now" or weeks ahead — '
                      'uses the pre-trip mode (unknown current delay). Searching for "now" and '
-                     'for a future date can therefore return the same prediction. The production '
-                     'pipeline (see the <code>codigo/</code> folder) does support a real-time '
-                     'mode fed by the live GTFS-RT feed; it is just not wired into this demo.',
+                     'for a future date can therefore return the same prediction. The model also '
+                     'supports a real-time mode (using the current delay of the train you are going '
+                     'to catch), but this app does not look up live trains yet.',
         'view_source': 'View source code on GitHub',
         'days': ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
         'svc_night_service': 'night service only (22:00 to 06:00)',
@@ -120,7 +120,7 @@ T = {
         'model_loading': 'Cargando el modelo más reciente...', 'model_trained': 'Modelo reentrenado el {date}', 'model_data': 'datos recogidos hasta el {date}',
         'last_retrain': 'Último reentrenamiento', 'train_samples': 'Muestras de entrenamiento',
         'about_p1': 'Esta app no tiene conexión en vivo al feed en tiempo real de la MTA — solo '
-                    'incluye un modelo ya entrenado, una muestra de datos históricos y el GTFS '
+                    'usa un modelo que se reentrena cada semana, una muestra de datos históricos y el GTFS '
                     'estático. Eso tiene dos consecuencias que conviene saber:',
         'about_li1': '<b>El mapa de "retrasos habituales"</b>: no son datos en vivo. Muestra la '
                      '<b>media histórica de retraso</b> registrada en cada parada para esa hora '
@@ -130,9 +130,8 @@ T = {
                      'vivo que darle al modelo, cualquier búsqueda — sea "ahora" o dentro de '
                      'semanas — usa el modo pre-viaje (retraso actual desconocido). Por eso '
                      'buscar "ahora" y una fecha futura puede devolver la misma predicción. El '
-                     'pipeline de producción (ver la carpeta <code>codigo/</code>) sí soporta un '
-                     'modo en tiempo real alimentado por el feed GTFS-RT en vivo; simplemente no '
-                     'está conectado a esta demo.',
+                     'modelo también admite un modo en tiempo real (usando el retraso actual del '
+                     'tren que vas a coger), pero esta app todavía no consulta los trenes en vivo.',
         'view_source': 'Ver código fuente en GitHub',
         'days': ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'],
         'svc_night_service': 'servicio nocturno (solo de 22:00 a 06:00h)',
@@ -176,7 +175,7 @@ T = {
         'model_loading': 'Neuestes Modell wird geladen...', 'model_trained': 'Modell trainiert am {date}', 'model_data': 'Daten erfasst bis {date}',
         'last_retrain': 'Letztes Training', 'train_samples': 'Trainingsdaten',
         'about_p1': 'Diese App hat keine Live-Verbindung zum Echtzeit-Feed der MTA — sie enthält '
-                    'nur ein trainiertes Modell, eine Stichprobe historischer Daten und den '
+                    'nur ein wöchentlich neu trainiertes Modell, eine Stichprobe historischer Daten und den '
                     'statischen GTFS-Fahrplan. Das hat zwei Konsequenzen:',
         'about_li1': '<b>Die "übliche Verspätung"-Heatmap</b>: keine Live-Daten. Sie zeigt die '
                      '<b>historische durchschnittliche Verspätung</b>, die für diese Station zu '
@@ -186,9 +185,9 @@ T = {
                      'gibt, die dem Modell übergeben werden könnte, nutzt jede Suche — "jetzt" '
                      'oder Wochen im Voraus — den Vor-der-Fahrt-Modus (aktuelle Verspätung '
                      'unbekannt). Deshalb können "jetzt" und ein zukünftiges Datum dieselbe '
-                     'Vorhersage liefern. Die Produktions-Pipeline (siehe Ordner '
-                     '<code>codigo/</code>) unterstützt durchaus einen Echtzeitmodus über den '
-                     'Live-GTFS-RT-Feed; er ist in dieser Demo nur nicht angebunden.',
+                     'Vorhersage liefern. Das Modell '
+                     'unterstützt auch einen Echtzeitmodus (mit der aktuellen Verspätung des Zuges, '
+                     'den du nimmst), aber diese App fragt noch keine Live-Züge ab.',
         'view_source': 'Quellcode auf GitHub ansehen',
         'days': ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'],
         'svc_night_service': 'nur Nachtbetrieb (22:00 bis 06:00 Uhr)',
