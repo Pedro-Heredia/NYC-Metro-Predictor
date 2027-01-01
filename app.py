@@ -63,7 +63,7 @@ T = {
         'heatmap_low': 'Blue -> low delays (&lt;3 min)',
         'about_model': 'ℹ️ About the model & data',
         'model_trained': 'Last data retraining: {date}', 'model_data': 'data collected up to {date}',
-        'last_retrain': 'Last retraining', 'train_samples': 'Training samples',
+        'last_retrain': "Model used by this web, trained on", 'train_samples': 'Training samples',
         'about_p1': "This app doesn't have a live connection to the MTA's real-time feed — it "
                     'only bundles a trained model, a sample of historical data and the static '
                     'GTFS schedule. That has two consequences worth knowing:',
@@ -118,7 +118,7 @@ T = {
         'heatmap_low': 'Azul -> retrasos bajos (&lt;3 min)',
         'about_model': 'ℹ️ Sobre el modelo y los datos',
         'model_trained': 'Último reentrenamiento con datos: {date}', 'model_data': 'datos recogidos hasta el {date}',
-        'last_retrain': 'Último reentrenamiento', 'train_samples': 'Muestras de entrenamiento',
+        'last_retrain': 'Modelo que usa esta web, entrenado el', 'train_samples': 'Muestras de entrenamiento',
         'about_p1': 'Esta app no tiene conexión en vivo al feed en tiempo real de la MTA — solo '
                     'incluye un modelo ya entrenado, una muestra de datos históricos y el GTFS '
                     'estático. Eso tiene dos consecuencias que conviene saber:',
@@ -174,7 +174,7 @@ T = {
         'heatmap_low': 'Blau -> geringe Verspätungen (&lt;3 Min.)',
         'about_model': 'ℹ️ Über Modell & Daten',
         'model_trained': 'Letztes Datentraining: {date}', 'model_data': 'Daten erfasst bis {date}',
-        'last_retrain': 'Letztes Training', 'train_samples': 'Trainingsdaten',
+        'last_retrain': 'Modell dieser Web, trainiert am', 'train_samples': 'Trainingsdaten',
         'about_p1': 'Diese App hat keine Live-Verbindung zum Echtzeit-Feed der MTA — sie enthält '
                     'nur ein trainiertes Modell, eine Stichprobe historischer Daten und den '
                     'statischen GTFS-Fahrplan. Das hat zwei Konsequenzen:',
