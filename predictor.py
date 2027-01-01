@@ -461,19 +461,43 @@ def preparar_features_segmento(origen_id, destino_id, route_id, tiempo_total_min
 
 
 
-def predecir_ruta_completa(ruta_stops, hora_salida_min, dow, grafo=None, delay_actual=None):
+def _construir_tiempos():
+    """{(linea, parada_a, parada_b): (minutos programados, sentido 'N'/'S')}
+    entre paradas consecutivas, segun el horario."""
+    st = stop_times_df[['trip_id', 'stop_id', 'stop_sequence', 'arrival_time']].merge(
+        trips_df[['trip_id', 'route_id']], on='trip_id')
+    st = st.sort_values(['trip_id', 'stop_sequence'])
+    hms = st['arrival_time'].str.split(':', expand=True).astype(int)
+    st['min'] = hms[0] * 60 + hms[1] + hms[2] / 60
+    siguiente = st.groupby('trip_id')[['stop_id', 'min']].shift(-1)
+    st['b'] = siguiente['stop_id'].str[:-1]
+    st['dur'] = siguiente['min'] - st['min']
+    st['a'] = st['stop_id'].str[:-1]
+    st['sentido'] = st['stop_id'].str[-1]
+    medianas = st.dropna(subset=['b']).groupby([st['route_id'].astype(str), 'a', 'b', 'sentido'])['dur'].median()
+    return {(r, a, b): (max(0.5, float(d)), sentido) for (r, a, b, sentido), d in medianas.items()}
+
+
+TIEMPOS = _construir_tiempos()
+
+
+def info_tramo(linea, a, b):
+    """Minutos programados y sentido para ir de la parada a a la b."""
+    if (linea, a, b) in TIEMPOS:
+        return TIEMPOS[(linea, a, b)]
+    if (linea, b, a) in TIEMPOS:  # el horario solo trae el sentido contrario
+        minutos, sentido = TIEMPOS[(linea, b, a)]
+        return minutos, 'S' if sentido == 'N' else 'N'
+    return 2.0, 'N'
+
+
+def predecir_ruta_completa(ruta_stops, hora_salida_min, dow, grafo=None, delay_actual=None, linea='1'):
     if grafo is None:
         grafo = G_METRO_DIA
 
-    hora_actual = hora_salida_min
-    delay_total = 0
+    hora_actual = hora_salida_min  # avanza segun el horario
+    delay = 0.0  # retraso total respecto al horario en la ultima parada predicha
     prog_total = 0
-
-    r_id_tramo = "1"
-    try:
-        r_id_tramo = grafo.get_edge_data(ruta_stops[0], ruta_stops[1])['linea']
-    except:
-        pass
 
     # Modo tiempo real: delay_actual conocido, se propaga prediccion a prediccion.
     # Modo pre-viaje: delay_actual=None -> NaN en todos los segmentos.
@@ -484,45 +508,37 @@ def predecir_ruta_completa(ruta_stops, hora_salida_min, dow, grafo=None, delay_a
     for i in range(len(ruta_stops) - 1):
         origen = ruta_stops[i]
         destino = ruta_stops[i+1]
+        t_base, sentido = info_tramo(linea, origen, destino)
 
-        t_base = 2.0
-        try:
-            t_base = grafo.get_edge_data(origen, destino)['weight']
-        except:
-            pass
-
+        # el modelo aprendio las paradas con el sentido (p.ej. '101N')
         X = preparar_features_segmento(
-            origen, destino, r_id_tramo, hora_actual, dow,
+            origen + sentido, destino + sentido, linea, hora_actual, dow,
             t_base, i+1, len(ruta_stops) - 1,
             delay_actual=delay_en_origen,
             cumulative_delay=cumul_delay,
-            fecha=fecha_actual
+            fecha=fecha_actual,
+            direction_north=int(sentido == 'N')
         )
-        delay = model.predict(X)[0]
+        # ya es el retraso acumulado al llegar a destino: no se suma
+        delay = float(model.predict(X)[0])
 
-        real = max(0.5, t_base + delay)
-        delay_real = real - t_base
-
-        hora_actual += real
-        delay_total += delay_real
+        hora_actual += t_base
         prog_total += t_base
 
         # En modo tiempo real propagamos el delay predicho al siguiente segmento.
         if delay_actual is not None:
             delay_en_origen = delay
-            cumul_delay = (cumul_delay or 0) + delay_real
+            cumul_delay = delay
 
     if len(ruta_stops) < 2:
         # Tramo sin trayecto real (aterrizaje de un transbordo entre 2
-        # paradas homonimas, p.ej.): el bucle de arriba no llega a
-        # ejecutarse ni una vez, asi que sin este suelo se mostraria un
-        # "Travel time: 0.0 min" confuso. Minimo de 30 segundos.
+        # paradas homonimas, p.ej.): minimo de 30 segundos.
         prog_total = 0.5
         hora_actual += prog_total
 
     return {
-        'hora_llegada_min': hora_actual,
-        'delay_total': delay_total,
+        'hora_llegada_min': hora_actual + delay,
+        'delay_total': delay,
         'tiempo_prog': prog_total
     }, None
 
@@ -781,7 +797,8 @@ def calcular_opciones_dijkstra(origenes, destinos, hora_salida_prog, dow, es_lle
                 hora_actual,
                 dow,
                 grafo=grafo,
-                delay_actual=delay_actual if idx == 0 else None
+                delay_actual=delay_actual if idx == 0 else None,
+                linea=linea_actual
             )
 
             if err:
@@ -803,7 +820,7 @@ def calcular_opciones_dijkstra(origenes, destinos, hora_salida_prog, dow, es_lle
             })
 
             tiempo_prog_total += res['tiempo_prog']
-            delay_total += res['delay_total']
+            delay_total = res['delay_total']  # ya es acumulado
             hora_actual = res['hora_llegada_min']
 
         if viaje_ok:

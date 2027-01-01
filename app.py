@@ -6,8 +6,8 @@ from streamlit_folium import st_folium
 import json
 import urllib.request
 from datetime import datetime, date, timedelta, timezone
-from streamlit_javascript import st_javascript
 import predictor as p10
+import live
 from service_types import (
     get_stop_service_type, should_train_stop_here, STOP_SERVICE_TYPES, FULL_TIME_ONLY_ROUTES
 )
@@ -34,7 +34,7 @@ T = {
         'mode_label': 'MODE:', 'mode_departure': 'DEPARTURE TIME', 'mode_arrival': 'ARRIVAL TIME',
         'line_label': 'Line', 'origin_label': 'ORIGIN Station:', 'destination_label': 'DESTINATION Station:',
         'select_placeholder': '(select)', 'all_lines': 'All',
-        'time_label': 'Time (HH:MM):', 'date_label': 'Travel date:', 'run_search': 'Run Search',
+        'time_label': 'Time in New York (HH:MM):', 'date_label': 'Travel date:', 'run_search': 'Run Search',
         'warn_select_both': 'Select an origin and a destination.',
         'err_station_not_found': "One of the stations wasn't found.",
         'err_invalid_time': 'Invalid time format. Use HH:MM (e.g. 17:30).',
@@ -52,7 +52,7 @@ T = {
         'transfer_word': 'TRANSFER at', 'change_to': 'Switch to L',
         'segment_word': 'Segment', 'sched_word': 'scheduled', 'est_word': 'est',
         'departure_short': 'Departure', 'arrival_short': 'Arrival',
-        'travel_time_word': 'Travel time', 'total_word': 'TOTAL',
+        'live_badge': '🔴 LIVE: real times from the MTA', 'travel_time_word': 'Travel time', 'total_word': 'TOTAL',
         'min_early': 'min EARLY', 'min_late': 'min LATE', 'on_time': 'ON TIME',
         'map_title': 'Interactive Map of the Current Network', 'filter_lines': 'Filter lines:',
         'btn_all': 'All', 'btn_none': 'None', 'current_delays': 'Typical delays for this time',
@@ -64,19 +64,12 @@ T = {
         'about_model': 'ℹ️ About the model & data',
         'model_loading': 'Loading the latest model...', 'model_trained': 'Model retrained on {date}', 'model_data': 'data collected up to {date}',
         'last_retrain': 'Last retraining', 'train_samples': 'Training samples',
-        'about_p1': "This app doesn't have a live connection to the MTA's real-time feed — it "
-                    'only uses a model retrained every week, a sample of historical data and the static '
-                    'GTFS schedule. That has two consequences worth knowing:',
+        'about_p1': 'The map and heatmap are not live, but route searches use live data when your train is already on its way. Two things worth knowing:',
         'about_li1': '<b>"Typical delays" heatmap</b>: it is not live data. It shows the '
                      '<b>historical average delay</b> recorded for each station at that hour '
                      'and day of week — i.e. what delay to typically expect there, not what is '
                      'happening on the network right now.',
-        'about_li2': '<b>Predictions are always "pre-trip"</b>: since there is no live delay '
-                     'to feed the model with, every search — whether "now" or weeks ahead — '
-                     'uses the pre-trip mode (unknown current delay). Searching for "now" and '
-                     'for a future date can therefore return the same prediction. The model also '
-                     'supports a real-time mode (using the current delay of the train you are going '
-                     'to catch), but this app does not look up live trains yet.',
+        'about_li2': "<b>If the train you need is already in service, times are live</b>: departure and arrival come straight from the MTA's real-time feed (marked 🔴). If it has not started its run yet, the model predicts the delay from historical data.",
         'view_source': 'View source code on GitHub',
         'days': ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
         'svc_night_service': 'night service only (22:00 to 06:00)',
@@ -89,7 +82,7 @@ T = {
         'mode_label': 'MODO:', 'mode_departure': 'HORA DE SALIDA', 'mode_arrival': 'HORA DE LLEGADA',
         'line_label': 'Línea', 'origin_label': 'Estación ORIGEN:', 'destination_label': 'Estación DESTINO:',
         'select_placeholder': '(seleccionar)', 'all_lines': 'Todas',
-        'time_label': 'Hora (HH:MM):', 'date_label': 'Fecha de viaje:', 'run_search': 'Ejecutar Búsqueda',
+        'time_label': 'Hora en Nueva York (HH:MM):', 'date_label': 'Fecha de viaje:', 'run_search': 'Ejecutar Búsqueda',
         'warn_select_both': 'Selecciona un origen y un destino.',
         'err_station_not_found': 'No se encontró alguna de las estaciones.',
         'err_invalid_time': 'Formato de hora inválido. Usa HH:MM (ejemplo: 17:30).',
@@ -107,7 +100,7 @@ T = {
         'transfer_word': 'TRANSBORDO en', 'change_to': 'Cambiar a L',
         'segment_word': 'Tramo', 'sched_word': 'prog', 'est_word': 'est',
         'departure_short': 'Salida', 'arrival_short': 'Llegada',
-        'travel_time_word': 'Tiempo de viaje', 'total_word': 'TOTAL',
+        'live_badge': '🔴 EN VIVO: horas reales de la MTA', 'travel_time_word': 'Tiempo de viaje', 'total_word': 'TOTAL',
         'min_early': 'min ANTES', 'min_late': 'min TARDE', 'on_time': 'A TIEMPO',
         'map_title': 'Mapa Interactivo de la Red Actual', 'filter_lines': 'Filtrar líneas:',
         'btn_all': 'Todas', 'btn_none': 'Ninguna', 'current_delays': 'Retrasos habituales a esta hora',
@@ -119,19 +112,12 @@ T = {
         'about_model': 'ℹ️ Sobre el modelo y los datos',
         'model_loading': 'Cargando el modelo más reciente...', 'model_trained': 'Modelo reentrenado el {date}', 'model_data': 'datos recogidos hasta el {date}',
         'last_retrain': 'Último reentrenamiento', 'train_samples': 'Muestras de entrenamiento',
-        'about_p1': 'Esta app no tiene conexión en vivo al feed en tiempo real de la MTA — solo '
-                    'usa un modelo que se reentrena cada semana, una muestra de datos históricos y el GTFS '
-                    'estático. Eso tiene dos consecuencias que conviene saber:',
+        'about_p1': 'El mapa no es en vivo, pero las búsquedas de ruta sí usan datos en vivo cuando tu tren ya está de camino. Dos cosas que conviene saber:',
         'about_li1': '<b>El mapa de "retrasos habituales"</b>: no son datos en vivo. Muestra la '
                      '<b>media histórica de retraso</b> registrada en cada parada para esa hora '
                      'y día de la semana — es decir, qué retraso es habitual esperar ahí, no lo '
                      'que está pasando en la red ahora mismo.',
-        'about_li2': '<b>Las predicciones son siempre "pre-viaje"</b>: al no haber un retraso en '
-                     'vivo que darle al modelo, cualquier búsqueda — sea "ahora" o dentro de '
-                     'semanas — usa el modo pre-viaje (retraso actual desconocido). Por eso '
-                     'buscar "ahora" y una fecha futura puede devolver la misma predicción. El '
-                     'modelo también admite un modo en tiempo real (usando el retraso actual del '
-                     'tren que vas a coger), pero esta app todavía no consulta los trenes en vivo.',
+        'about_li2': '<b>Si el tren que te toca ya está en servicio, las horas son en vivo</b>: la salida y la llegada vienen del feed en tiempo real de la MTA (marcadas con 🔴). Si todavía no ha empezado su recorrido, el modelo predice el retraso a partir del histórico.',
         'view_source': 'Ver código fuente en GitHub',
         'days': ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'],
         'svc_night_service': 'servicio nocturno (solo de 22:00 a 06:00h)',
@@ -144,7 +130,7 @@ T = {
         'mode_label': 'MODUS:', 'mode_departure': 'ABFAHRTSZEIT', 'mode_arrival': 'ANKUNFTSZEIT',
         'line_label': 'Linie', 'origin_label': 'Start-Station:', 'destination_label': 'Ziel-Station:',
         'select_placeholder': '(auswählen)', 'all_lines': 'Alle',
-        'time_label': 'Uhrzeit (HH:MM):', 'date_label': 'Reisedatum:', 'run_search': 'Suche starten',
+        'time_label': 'Uhrzeit in New York (HH:MM):', 'date_label': 'Reisedatum:', 'run_search': 'Suche starten',
         'warn_select_both': 'Wähle einen Start und ein Ziel aus.',
         'err_station_not_found': 'Eine der Stationen wurde nicht gefunden.',
         'err_invalid_time': 'Ungültiges Zeitformat. Verwende HH:MM (z. B. 17:30).',
@@ -162,7 +148,7 @@ T = {
         'transfer_word': 'UMSTIEG in', 'change_to': 'Wechseln zu L',
         'segment_word': 'Abschnitt', 'sched_word': 'geplant', 'est_word': 'gesch',
         'departure_short': 'Abfahrt', 'arrival_short': 'Ankunft',
-        'travel_time_word': 'Fahrzeit', 'total_word': 'GESAMT',
+        'live_badge': '🔴 LIVE: Echtzeiten der MTA', 'travel_time_word': 'Fahrzeit', 'total_word': 'GESAMT',
         'min_early': 'Min früher', 'min_late': 'Min später', 'on_time': 'PÜNKTLICH',
         'map_title': 'Interaktive Karte des aktuellen Netzes', 'filter_lines': 'Linien filtern:',
         'btn_all': 'Alle', 'btn_none': 'Keine', 'current_delays': 'Übliche Verspätungen zu dieser Zeit',
@@ -174,20 +160,12 @@ T = {
         'about_model': 'ℹ️ Über Modell & Daten',
         'model_loading': 'Neuestes Modell wird geladen...', 'model_trained': 'Modell trainiert am {date}', 'model_data': 'Daten erfasst bis {date}',
         'last_retrain': 'Letztes Training', 'train_samples': 'Trainingsdaten',
-        'about_p1': 'Diese App hat keine Live-Verbindung zum Echtzeit-Feed der MTA — sie enthält '
-                    'nur ein wöchentlich neu trainiertes Modell, eine Stichprobe historischer Daten und den '
-                    'statischen GTFS-Fahrplan. Das hat zwei Konsequenzen:',
+        'about_p1': 'Die Karte ist nicht live, aber Routensuchen nutzen Live-Daten, wenn dein Zug schon unterwegs ist. Zwei Dinge sind wichtig:',
         'about_li1': '<b>Die "übliche Verspätung"-Heatmap</b>: keine Live-Daten. Sie zeigt die '
                      '<b>historische durchschnittliche Verspätung</b>, die für diese Station zu '
                      'dieser Stunde und diesem Wochentag erfasst wurde — also was dort üblich '
                      'ist, nicht was im Netz gerade tatsächlich passiert.',
-        'about_li2': '<b>Vorhersagen sind immer "vor der Fahrt"</b>: da es keine Live-Verspätung '
-                     'gibt, die dem Modell übergeben werden könnte, nutzt jede Suche — "jetzt" '
-                     'oder Wochen im Voraus — den Vor-der-Fahrt-Modus (aktuelle Verspätung '
-                     'unbekannt). Deshalb können "jetzt" und ein zukünftiges Datum dieselbe '
-                     'Vorhersage liefern. Das Modell '
-                     'unterstützt auch einen Echtzeitmodus (mit der aktuellen Verspätung des Zuges, '
-                     'den du nimmst), aber diese App fragt noch keine Live-Züge ab.',
+        'about_li2': '<b>Wenn dein Zug schon unterwegs ist, sind die Zeiten live</b>: Abfahrt und Ankunft stammen direkt aus dem Echtzeit-Feed der MTA (mit 🔴 markiert). Hat er seine Fahrt noch nicht begonnen, sagt das Modell die Verspätung aus historischen Daten voraus.',
         'view_source': 'Quellcode auf GitHub ansehen',
         'days': ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'],
         'svc_night_service': 'nur Nachtbetrieb (22:00 bis 06:00 Uhr)',
@@ -228,25 +206,17 @@ div.st-key-header_titulo button div{
 div.st-key-header_titulo button:hover p{color:#0055aa !important;text-decoration:underline !important}
 div.st-key-header_titulo button:focus{box-shadow:none !important;outline:none !important}
 
-/* Ocultar la caja del componente st_javascript (solo se usa para leer la
-   hora del navegador, no deberia verse) sin afectar a otros iframes (mapa) */
-div.st-key-hora_navegador_wrap{height:0 !important;overflow:hidden !important;margin:0 !important}
-div.st-key-hora_navegador_wrap iframe{height:0 !important;border:none !important}
 </style>
 """, unsafe_allow_html=True)
 
 if 'lang' not in st.session_state:
     st.session_state.lang = 'en'
 
-with st.container(key="hora_navegador_wrap"):
-    _hora_navegador = st_javascript("new Date().toLocaleTimeString('es-ES', {hour: '2-digit', minute: '2-digit', hour12: false})")
-if _hora_navegador and isinstance(_hora_navegador, str) and ':' in _hora_navegador:
-    ahora = datetime.now().replace(hour=int(_hora_navegador.split(':')[0]), minute=int(_hora_navegador.split(':')[1]))
+# Todo se expresa en hora de Nueva York, que es la de los horarios y del feed
+if _NYC_TZ:
+    ahora = datetime.now(_NYC_TZ).replace(tzinfo=None)
 else:
-    if _NYC_TZ:
-        ahora = datetime.now(_NYC_TZ).replace(tzinfo=None)
-    else:
-        ahora = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(hours=4)
+    ahora = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(hours=5)
 
 
 @st.cache_data
@@ -645,7 +615,7 @@ with col1:
 
 with col2:
     hora_input = st.text_input(t('time_label'), placeholder=ahora.strftime('%H:%M'))
-    fecha_input = st.date_input(t('date_label'), value=date.today())
+    fecha_input = st.date_input(t('date_label'), value=ahora.date())
     dow = fecha_input.weekday()
     st.caption(f" {DIAS_SEMANA[dow]}")
     btn_buscar = st.button(f" {t('run_search')}", use_container_width=True, type="primary")
@@ -697,6 +667,16 @@ if btn_buscar:
                         origenes=origenes, destinos=destinos,
                         hora_salida_prog=hora_str, dow=dow, es_llegada=False,
                         linea_origen=lo, linea_destino=ld)
+                    # Si el tren ya esta en ruta, mandan sus horas reales
+                    resultados = st.session_state.opciones_ruta
+                    if resultados and live.merece_consultar(fecha_input, hora_str):
+                        try:
+                            vivas = live.opciones_en_vivo(resultados[0], p10.stops_df, fecha_input, hora_str)
+                        except Exception as e:
+                            print(f"Aviso: sin datos en vivo: {e}")
+                            vivas = None
+                        if vivas:
+                            st.session_state.opciones_ruta = vivas
 
 
 # ============================================================================
@@ -770,11 +750,11 @@ if st.session_state.opciones_ruta is not None:
                 for idx_t, tramo in enumerate(op.get('detalles_tramos', [])):
                     hs = tramo.get('hora_salida_tramo')
                     if hs:
-                        sal_est = hs[0] * 60 + hs[1] + tramo['delay']
+                        sal_est = tramo.get('salida_est', hs[0] * 60 + hs[1] + tramo['delay'])
                         if idx_t == 0: salida_est_real = sal_est
-                        if idx_t > 0 and hora_lleg_ant is not None:
+                        if idx_t > 0 and hora_lleg_ant is not None and not op.get('vivo'):
                             sal_est = max(sal_est, hora_lleg_ant + p10.TIEMPO_TRANSBORDO)
-                        lleg_est = sal_est + tramo['tiempo_prog']
+                        lleg_est = tramo.get('llegada_est', sal_est + tramo['tiempo_prog'])
                         hora_lleg_ant = lleg_est; llegada_est_real = lleg_est
 
                 h_salida = (f"{int(salida_est_real // 60) % 24:02d}:{int(salida_est_real % 60):02d}"
@@ -794,7 +774,8 @@ if st.session_state.opciones_ruta is not None:
                     else:       diff_txt, diff_class = f"({t('on_time')})", "res-ontime"
 
                 html_output += f"<div class='res-box'>"
-                html_output += f"<p class='res-title'>{t('option_word')} {i} — {t('line_word')} {op['route_id']}</p>"
+                html_output += (f"<p class='res-title'>{t('option_word')} {i} — {t('line_word')} {op['route_id']}"
+                                f"{' · ' + t('live_badge') if op.get('vivo') else ''}</p>")
                 html_output += (f"<p class='res-header'>{t('origin_word')}: {op['detalles_tramos'][0]['origen']}"
                                 f" → {t('destination_word')}: {op['detalles_tramos'][-1]['destino']}</p>")
                 html_output += (f"<p class='res-header'>{t('departure_word')}: {h_salida} | {t('arrival_word')}: {h_llegada}"
@@ -818,11 +799,11 @@ if st.session_state.opciones_ruta is not None:
                                             f"{t('change_to')}{tb['a_linea']} (+{tb['tiempo']} min)</p>")
                     hs = tramo['hora_salida_tramo']
                     delay = tramo.get('delay', 0.0); signo = "+" if delay > 0 else ""
-                    sal_est = hs[0] * 60 + hs[1] + delay
-                    if idx_t > 1 and hora_lleg_ant is not None:
+                    sal_est = tramo.get('salida_est', hs[0] * 60 + hs[1] + delay)
+                    if idx_t > 1 and hora_lleg_ant is not None and not op.get('vivo'):
                         sal_est = max(sal_est, hora_lleg_ant + p10.TIEMPO_TRANSBORDO)
                     lleg_prog = hs[0] * 60 + hs[1] + tramo['tiempo_prog']
-                    lleg_est = sal_est + tramo['tiempo_prog']; hora_lleg_ant = lleg_est
+                    lleg_est = tramo.get('llegada_est', sal_est + tramo['tiempo_prog']); hora_lleg_ant = lleg_est
                     h_sp = f"{hs[0]:02d}:{hs[1]:02d}"
                     h_se = f"{int(sal_est // 60) % 24:02d}:{int(sal_est % 60):02d}"
                     h_lp = f"{int(lleg_prog // 60) % 24:02d}:{int(lleg_prog % 60):02d}"
