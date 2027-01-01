@@ -37,7 +37,7 @@ pre-viaje, y automatizando el reentrenamiento semanal del modelo sobre el histó
 acumulado. Esta rama (`main`) refleja ese desarrollo continuado.
 
 ### Tecnologías
-- **Modelo:** XGBoost entrenado con datos históricos reales de la MTA, reentrenado semanalmente
+- **Modelo:** XGBoost entrenado con datos históricos reales de la MTA, reentrenado semanalmente; la demo descarga cada semana el último modelo publicado
 - **Enrutamiento:** Dijkstra sobre grafo GTFS
 - **Backend de recolección:** Python + PostgreSQL + systemd (servidor Linux propio)
 - **Interfaz:** Streamlit
@@ -93,7 +93,7 @@ automating weekly model retraining on the accumulated history. This branch (`mai
 reflects that continued development.
 
 ### Tech stack
-- **Model:** XGBoost trained on real MTA historical data, retrained weekly
+- **Model:** XGBoost trained on real MTA historical data, retrained weekly; the demo downloads the latest published model every week
 - **Routing:** Dijkstra over the GTFS graph
 - **Collection backend:** Python + PostgreSQL + systemd (self-hosted Linux server)
 - **UI:** Streamlit

@@ -62,8 +62,8 @@ T = {
         'heatmap_med': 'Yellow/Green -> moderate delays (3-6 min)',
         'heatmap_low': 'Blue -> low delays (&lt;3 min)',
         'about_model': 'ℹ️ About the model & data',
-        'model_trained': 'Last data retraining: {date}', 'model_data': 'data collected up to {date}',
-        'last_retrain': "Model used by this web, trained on", 'train_samples': 'Training samples',
+        'model_loading': 'Loading the latest model...', 'model_trained': 'Model retrained on {date}', 'model_data': 'data collected up to {date}',
+        'last_retrain': 'Last retraining', 'train_samples': 'Training samples',
         'about_p1': "This app doesn't have a live connection to the MTA's real-time feed — it "
                     'only bundles a trained model, a sample of historical data and the static '
                     'GTFS schedule. That has two consequences worth knowing:',
@@ -117,8 +117,8 @@ T = {
         'heatmap_med': 'Amarillo/Verde -> retrasos moderados (3-6 min)',
         'heatmap_low': 'Azul -> retrasos bajos (&lt;3 min)',
         'about_model': 'ℹ️ Sobre el modelo y los datos',
-        'model_trained': 'Último reentrenamiento con datos: {date}', 'model_data': 'datos recogidos hasta el {date}',
-        'last_retrain': 'Modelo que usa esta web, entrenado el', 'train_samples': 'Muestras de entrenamiento',
+        'model_loading': 'Cargando el modelo más reciente...', 'model_trained': 'Modelo reentrenado el {date}', 'model_data': 'datos recogidos hasta el {date}',
+        'last_retrain': 'Último reentrenamiento', 'train_samples': 'Muestras de entrenamiento',
         'about_p1': 'Esta app no tiene conexión en vivo al feed en tiempo real de la MTA — solo '
                     'incluye un modelo ya entrenado, una muestra de datos históricos y el GTFS '
                     'estático. Eso tiene dos consecuencias que conviene saber:',
@@ -173,8 +173,8 @@ T = {
         'heatmap_med': 'Gelb/Grün -> mittlere Verspätungen (3-6 Min.)',
         'heatmap_low': 'Blau -> geringe Verspätungen (&lt;3 Min.)',
         'about_model': 'ℹ️ Über Modell & Daten',
-        'model_trained': 'Letztes Datentraining: {date}', 'model_data': 'Daten erfasst bis {date}',
-        'last_retrain': 'Modell dieser Web, trainiert am', 'train_samples': 'Trainingsdaten',
+        'model_loading': 'Neuestes Modell wird geladen...', 'model_trained': 'Modell trainiert am {date}', 'model_data': 'Daten erfasst bis {date}',
+        'last_retrain': 'Letztes Training', 'train_samples': 'Trainingsdaten',
         'about_p1': 'Diese App hat keine Live-Verbindung zum Echtzeit-Feed der MTA — sie enthält '
                     'nur ein trainiertes Modell, eine Stichprobe historischer Daten und den '
                     'statischen GTFS-Fahrplan. Das hat zwei Konsequenzen:',
@@ -567,7 +567,7 @@ URL_ESTADO = 'https://raw.githubusercontent.com/Pedro-Heredia/NYC-Metro-Predicto
 
 @st.cache_data(ttl=3600, show_spinner=False)
 def leer_estado():
-    """Fechas del ultimo reentrenamiento, publicadas por codigo/publicar_estado.sh."""
+    """Fecha del ultimo modelo publicado por codigo/publicar_estado.sh."""
     try:
         with urllib.request.urlopen(URL_ESTADO, timeout=5) as r:
             return json.load(r)
@@ -576,14 +576,17 @@ def leer_estado():
 
 
 def estado_modelo():
-    """Linea con la fecha del ultimo reentrenamiento, o None si no se puede leer."""
+    """Cambia al modelo publicado si es mas nuevo y devuelve sus fechas."""
     estado = leer_estado()
-    if not estado:
+    if estado:
+        with st.spinner(t('model_loading')):
+            p10.actualizar_modelo(estado.get('train_date'))
+    if not p10.train_date:
         return None
     formatear = lambda v: datetime.strptime(v, '%Y-%m-%d %H:%M:%S').strftime('%d/%m/%Y')
-    partes = [t('model_trained', date=formatear(estado['train_date']))]
-    if estado.get('data_until'):
-        partes.append(t('model_data', date=formatear(estado['data_until'])))
+    partes = [t('model_trained', date=formatear(p10.train_date))]
+    if p10.data_until:
+        partes.append(t('model_data', date=formatear(p10.data_until)))
     return ' · '.join(partes)
 
 

@@ -1,5 +1,9 @@
 
+import gzip
 import pickle
+import threading
+import time
+import urllib.request
 import pandas as pd
 import numpy as np
 import networkx as nx
@@ -20,27 +24,63 @@ TIEMPO_TRANSBORDO = 3.0
 LINEAS_VALIDAS = {'1', '2', '3', '4', '5', '6', '7', 'A', 'C', 'E', 'B', 'D', 'F', 'M', 'J', 'Z', 'N', 'Q', 'R', 'W', 'G', 'L'}
 
 
-try:
-    with open('modelo_xgboost_final.pkl', 'rb') as f:
-        modelo_data = pickle.load(f)
-    
-    model = modelo_data['model']
+def aplicar_modelo(modelo_data):
+    """Deja modelo_data como el modelo que usan las predicciones."""
+    global model, scaler, encoders, features, mae_test, rmse_test, r2_test, mape_test
+    global train_date, data_until, n_samples_train, n_samples_test
+    # primero las claves obligatorias: si falta alguna, no se cambia nada
+    nuevo = (modelo_data['model'], modelo_data['encoders'], modelo_data['features'], modelo_data['mae_test'])
+    model, encoders, features, mae_test = nuevo
     scaler = modelo_data.get('scaler', None)
-    encoders = modelo_data['encoders']
-    features = modelo_data['features']
-    mae_test = modelo_data['mae_test']
     rmse_test = modelo_data.get('rmse_test', None)
     r2_test = modelo_data.get('r2_test', None)
     mape_test = modelo_data.get('mape_test', None)
     train_date = modelo_data.get('train_date', None)
+    data_until = modelo_data.get('data_until', None)
     n_samples_train = modelo_data.get('n_samples_train', None)
     n_samples_test = modelo_data.get('n_samples_test', None)
 
+
+try:
+    with open('modelo_xgboost_final.pkl', 'rb') as f:
+        aplicar_modelo(pickle.load(f))
+
     print(f"MAE del modelo: {mae_test:.3f} min")
-    
+
 except FileNotFoundError:
     print("ERROR: No se encontro modelo_xgboost_final.pkl")
     exit(1)
+
+
+# Modelo semanal publicado por codigo/publicar_estado.sh. El del repositorio es
+# solo el de arranque: si hay uno mas nuevo, se descarga y sustituye en memoria.
+URL_MODELO = 'https://raw.githubusercontent.com/Pedro-Heredia/NYC-Metro-Predictor/estado/modelo.pkl.gz'
+_candado_modelo = threading.Lock()
+_ultimo_intento = 0.0
+
+
+def actualizar_modelo(fecha_publicada, url=URL_MODELO):
+    """Descarga el modelo publicado si es mas nuevo que el cargado. Devuelve True
+    si lo cambia. Si algo falla se sigue con el actual y no se reintenta en 1h."""
+    global _ultimo_intento
+    if not fecha_publicada or fecha_publicada <= (train_date or ''):
+        return False
+    with _candado_modelo:
+        if fecha_publicada <= (train_date or '') or time.time() - _ultimo_intento < 3600:
+            return False
+        _ultimo_intento = time.time()
+        try:
+            with urllib.request.urlopen(url, timeout=60) as r:
+                datos = pickle.loads(gzip.decompress(r.read()))
+            if (datos.get('train_date') or '') <= (train_date or ''):
+                return False  # la cache de GitHub aun sirve el anterior
+            aplicar_modelo(datos)
+        except Exception as e:
+            print(f"Aviso: no se pudo actualizar el modelo: {e}")
+            return False
+        print(f"Modelo actualizado: {train_date} (MAE {mae_test:.3f} min)")
+        return True
+
 
 #para cargar dataset procesado
 
