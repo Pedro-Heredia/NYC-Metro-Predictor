@@ -93,6 +93,7 @@ for j, col in enumerate(available_features):
 y_train = viajes_df['delay_at_destination'].to_numpy()[mask_train]
 y_test  = viajes_df['delay_at_destination'].to_numpy()[~mask_train]
 
+data_until = viajes_df['timestamp'].max()
 n_total = len(viajes_df)
 del viajes_df, mask_train
 gc.collect()
@@ -222,6 +223,7 @@ model_package = {
     'r2_test': r2_test,
     'mape_test': mape_test,
     'params': params,
+    'data_until': data_until.strftime('%Y-%m-%d %H:%M:%S'),
     'train_date': pd.Timestamp.now().strftime('%Y-%m-%d %H:%M:%S'),
     'n_samples_train': len(X_train),
     'n_samples_test': len(X_test)

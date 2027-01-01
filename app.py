@@ -3,6 +3,8 @@ import pandas as pd
 import folium
 from folium.plugins import HeatMap
 from streamlit_folium import st_folium
+import json
+import urllib.request
 from datetime import datetime, date, timedelta, timezone
 from streamlit_javascript import st_javascript
 import predictor as p10
@@ -60,6 +62,7 @@ T = {
         'heatmap_med': 'Yellow/Green -> moderate delays (3-6 min)',
         'heatmap_low': 'Blue -> low delays (&lt;3 min)',
         'about_model': 'ℹ️ About the model & data',
+        'model_trained': 'Last data retraining: {date}', 'model_data': 'data collected up to {date}',
         'last_retrain': 'Last retraining', 'train_samples': 'Training samples',
         'about_p1': "This app doesn't have a live connection to the MTA's real-time feed — it "
                     'only bundles a trained model, a sample of historical data and the static '
@@ -114,6 +117,7 @@ T = {
         'heatmap_med': 'Amarillo/Verde -> retrasos moderados (3-6 min)',
         'heatmap_low': 'Azul -> retrasos bajos (&lt;3 min)',
         'about_model': 'ℹ️ Sobre el modelo y los datos',
+        'model_trained': 'Último reentrenamiento con datos: {date}', 'model_data': 'datos recogidos hasta el {date}',
         'last_retrain': 'Último reentrenamiento', 'train_samples': 'Muestras de entrenamiento',
         'about_p1': 'Esta app no tiene conexión en vivo al feed en tiempo real de la MTA — solo '
                     'incluye un modelo ya entrenado, una muestra de datos históricos y el GTFS '
@@ -169,6 +173,7 @@ T = {
         'heatmap_med': 'Gelb/Grün -> mittlere Verspätungen (3-6 Min.)',
         'heatmap_low': 'Blau -> geringe Verspätungen (&lt;3 Min.)',
         'about_model': 'ℹ️ Über Modell & Daten',
+        'model_trained': 'Letztes Datentraining: {date}', 'model_data': 'Daten erfasst bis {date}',
         'last_retrain': 'Letztes Training', 'train_samples': 'Trainingsdaten',
         'about_p1': 'Diese App hat keine Live-Verbindung zum Echtzeit-Feed der MTA — sie enthält '
                     'nur ein trainiertes Modell, eine Stichprobe historischer Daten und den '
@@ -555,6 +560,37 @@ with st.container(key="header_titulo"):
     if st.button("🚇 NYC Metro Predictor", key="btn_titulo_home"):
         st.session_state.opciones_ruta = None
         st.rerun()
+
+
+URL_ESTADO = 'https://raw.githubusercontent.com/Pedro-Heredia/NYC-Metro-Predictor/estado/estado.json'
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def leer_estado():
+    """Fechas del ultimo reentrenamiento, publicadas por codigo/publicar_estado.sh."""
+    try:
+        with urllib.request.urlopen(URL_ESTADO, timeout=5) as r:
+            return json.load(r)
+    except (OSError, ValueError):
+        return None
+
+
+def estado_modelo():
+    """Linea con la fecha del ultimo reentrenamiento, o None si no se puede leer."""
+    estado = leer_estado()
+    if not estado:
+        return None
+    formatear = lambda v: datetime.strptime(v, '%Y-%m-%d %H:%M:%S').strftime('%d/%m/%Y')
+    partes = [t('model_trained', date=formatear(estado['train_date']))]
+    if estado.get('data_until'):
+        partes.append(t('model_data', date=formatear(estado['data_until'])))
+    return ' · '.join(partes)
+
+
+linea_estado = estado_modelo()
+if linea_estado:
+    st.markdown(f"<p style='text-align:center;font-size:14px;color:#666;margin-top:-0.5rem'>{linea_estado}</p>",
+                unsafe_allow_html=True)
 
 paradas_por_linea = obtener_paradas_por_linea()
 LINEAS_OPCIONES = ['Todas'] + sorted(p10.LINEAS_VALIDAS)
